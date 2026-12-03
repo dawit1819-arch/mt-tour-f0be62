@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PHOTOREAL DEMO · 60 Martin Street — walk the house</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#f2eee5; --paper-a:rgba(242,238,229,.9); --ink:#1b1a17; --ink2:#5d5a52; --ink3:#9a958a; --rule:#d6d0c2; --seal:#a8322a;
+          --serif:"Cormorant Garamond", Georgia, serif; --sans:Inter, "Segoe UI", system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); font-family: var(--sans); color: var(--ink); touch-action: none; -webkit-font-smoothing: antialiased; }
+  canvas#view { display: block; width: 100%; height: 100%; }
+  /* cover */
+  #intro { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; padding: clamp(18px, 5vw, 56px);
+           background: linear-gradient(90deg, rgba(242,238,229,.55), rgba(242,238,229,0) 60%); transition: opacity .9s ease; }
+  #intro.gone { opacity: 0; pointer-events: none; }
+  .card { position: relative; background: var(--paper-a); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+          border: 1px solid var(--rule); padding: clamp(26px, 4vw, 44px) clamp(24px, 4vw, 48px) clamp(24px, 3vw, 36px); max-width: 460px; }
+  .eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink2); }
+  .card h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(46px, 7vw, 76px); line-height: .95; margin: 14px 0 0; letter-spacing: -.01em; }
+  .card .lede { font-family: var(--serif); font-size: 20px; line-height: 1.35; color: var(--ink2); margin: 18px 0 0; max-width: 30ch; }
+  .facts { display: flex; gap: 22px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink2); }
+  .facts b { display: block; font-family: var(--serif); font-weight: 400; font-size: 26px; color: var(--ink); line-height: 1; margin-bottom: 4px; }
+  #start { margin-top: 26px; padding: 14px 26px; background: var(--ink); color: var(--paper); border: 0; font: 500 12px var(--sans);
+           letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+  #start:hover { background: var(--seal); }
+  #loading { margin-top: 26px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink3); }
+  .how { margin-top: 14px; font-size: 12px; color: var(--ink3); line-height: 1.6; }
+  .seal { position: absolute; right: -14px; top: -14px; width: 46px; height: 46px; background: var(--seal); color: #f6e9e2; display: grid;
+          place-items: center; font-family: var(--serif); font-size: 19px; border-radius: 3px; transform: rotate(-4deg); }
+  /* walking UI */
+  .chip { background: var(--paper-a); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--rule); }
+  #title { position: fixed; left: 16px; top: 14px; z-index: 3; padding: 9px 14px 8px; display: none; }
+  #title b { font-family: var(--serif); font-weight: 400; font-size: 20px; }
+  #title span { display: block; font-size: 11px; color: var(--ink2); margin-top: 1px; transition: opacity .6s; }
+  #rooms { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; display: none; gap: 0; max-width: calc(100vw - 24px);
+           overflow-x: auto; scrollbar-width: none; }
+  #rooms::-webkit-scrollbar { display: none; }
+  #rooms button { flex: none; background: none; border: 0; border-right: 1px solid var(--rule); padding: 10px 16px 9px; cursor: pointer; text-align: left;
+                  font-family: var(--serif); font-size: 17px; color: var(--ink); white-space: nowrap; }
+  #rooms button:last-child { border-right: 0; }
+  #rooms button i { font-style: normal; font-family: var(--sans); font-size: 10px; color: var(--seal); margin-right: 7px; letter-spacing: .06em; }
+  #rooms button:hover, #rooms button.on { background: rgba(27,26,23,.06); }
+  #map { position: fixed; right: 16px; top: 14px; width: 150px; height: 165px; z-index: 3; display: none; }
+  #hud { position: fixed; right: 16px; top: 186px; font-size: 10px; color: var(--ink3); z-index: 3; pointer-events: none; }
+  #caption { position: fixed; right: 16px; bottom: 70px; font-size: 10px; color: var(--ink3); z-index: 3; max-width: 46vw; text-align: right; text-shadow: 0 0 6px rgba(242,238,229,.9); }
+  #back { position: fixed; left: 16px; top: 72px; z-index: 3; padding: 7px 12px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+          color: var(--ink); text-decoration: none; display: none; }
+  body:has(#intro.gone) #back { display: block; }
+  #cross, #stick { display: none !important; }
+  #knob { display: none; }
+  @media (max-width: 700px) {
+    .card { padding: 24px 22px 22px; } .card .lede { font-size: 18px; } .facts { gap: 16px; }
+    #map { width: 104px; height: 116px; } #hud { top: 136px; }
+    #rooms { bottom: 10px; } #rooms button { font-size: 16px; padding: 9px 13px 8px; }
+    #caption { bottom: 62px; max-width: 70vw; }
+    #title b { font-size: 18px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+               "@sparkjsdev/spark": "https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="intro">
+  <div class="card">
+    <div class="seal">家</div>
+    <div class="eyebrow">A walkthrough · Cambridge, Massachusetts</div>
+    <h1>60 Martin Street</h1>
+    <p class="lede">Open-plan living, a white oak kitchen and dining room, out through the glass to a bluestone patio.</p>
+    <div class="facts"><div><b>7</b>stops</div><div><b>1</b>floor + patio</div><div><b>3D</b>walk anywhere</div></div>
+    <div id="loading">Preparing the house…</div>
+    <button id="start" hidden>Enter the house</button>
+    <div class="how">Drag to look around · tap the floor to walk there</div>
+  </div>
+</div>
+<div id="title" class="chip"><b>60 Martin Street</b><span id="tip">Tap the floor to walk · drag to look</span></div>
+<div id="hud"></div>
+<div id="rooms" class="chip"></div>
+<canvas id="map" class="chip"></canvas>
+<div id="cross"></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="caption">Concept walkthrough · approximate layout from the listing photographs</div>
+
+<script type="module">
+import * as THREE from "three";
+import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from "@sparkjsdev/spark";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const touch = matchMedia("(pointer: coarse)").matches;
+const canvas = document.getElementById("view");
+const P = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });   // splats don't need MSAA; saves GPU on phones
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.AgXToneMapping;   // Claude v2: softer, photo-like highlights
+renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = false;   // the splat carries its own baked light and shadows
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc3ea);
+scene.fog = new THREE.Fog(0x9cc3ea, 30, 90);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.9;
+scene.add(new THREE.HemisphereLight(0xfffaf2, 0xd9c2a0, 0.9));
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.0);
+sun.position.set(25, 30, 10);
+sun.castShadow = !touch;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
+Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 90 });
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(touch ? 75 : 70, innerWidth / innerHeight, 0.05, 200);
+// Claude v2: ambient occlusion = soft contact shadows in corners and under furniture (desktop only)
+let composer = null;
+if (false) {  // splat view: no AO post-process
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  ao.updateGtaoMaterial({ radius: 0.5, distanceFallOff: 1.0, thickness: 1.0, scale: 1.0 });
+  ao.blendIntensity = 0.85;
+  composer.addPass(ao);
+  composer.addPass(new OutputPass());
+}
+camera.rotation.order = "YXZ";
+
+// Blender (x, y, z-up)  ->  three (x, z, -y)
+const toThree = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+const EYE = 1.6, RADIUS = 0.25;
+let data, blocks = [];
+const player = { x: 0, y: 0, yaw: 0, pitch: 0 };   // x, y in Blender plan coordinates
+const vel = { x: 0, y: 0 }, view = { x: null, y: null, yaw: 0, pitch: 0 }; let bobT = 0;   // smoothed camera
+
+function setView(eye, target, glide) {
+  const dx = target[0] - eye[0], dy = target[1] - eye[1], dz = target[2] - eye[2];
+  const yaw = Math.atan2(-dx, dy);          // facing +y (toward the back) = yaw 0
+  const pitch = Math.atan2(dz, Math.hypot(dx, dy));
+  if (glide) return glideTo(eye[0], eye[1], yaw, pitch);
+  player.x = eye[0]; player.y = eye[1]; player.yaw = yaw; player.pitch = pitch; tween = null;
+}
+
+// Google-Maps style glide: eased walk from here to a point, optionally turning to a new heading.
+let tween = null;
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function glideTo(x, y, yaw, pitch) {
+  let dyaw = yaw === undefined ? 0 : yaw - player.yaw;
+  dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));            // turn the short way round
+  const d = Math.hypot(x - player.x, y - player.y);
+  tween = { x0: player.x, y0: player.y, x, y, yaw0: player.yaw, dyaw, p0: player.pitch,
+            p: pitch === undefined ? player.pitch : pitch, turn: yaw !== undefined, t: 0,
+            dur: Math.min(3.2, Math.max(0.7, d / 1.7)) };
+}
+
+function blocked(x, y) {
+  for (const b of blocks)
+    if (x > b[0] - RADIUS && x < b[2] + RADIUS && y > b[1] - RADIUS && y < b[3] + RADIUS) return true;
+  return x < -2 || x > 16 || y < -9 || y > 12.6;
+}
+
+function move(dx, dy) {                       // slide along walls: try each axis separately
+  if (!blocked(player.x + dx, player.y)) player.x += dx;
+  if (!blocked(player.x, player.y + dy)) player.y += dy;
+}
+
+// ---------- load
+// The 22 MB Blender model is only for alignment checks (?mesh=1); skipping it makes loading and phones much faster.
+const [gltf, json] = await Promise.all([
+  P.get("mesh") === "1" ? new GLTFLoader().loadAsync("house.glb") : Promise.resolve(null),
+  fetch("colliders.json").then(r => r.json())
+]);
+data = json;
+// ---------- Atlas photoreal splat (World Labs, free-credit DEMO: World Labs owns this output; not for listing marketing)
+// Optional level-of-detail (?lod=1): fewer splats in view for weak phones.
+const useLod = P.get("lod") === "1";   // off by default: building LoD takes ~20 s of blank screen
+scene.add(new SparkRenderer({ renderer, ...(useLod ? { enableLod: true, lodRenderScale: 1.5 } : {}) }));
+const splat = new SplatMesh({ url: P.get("spz") || "splat_v2.spz", ...(useLod ? { lod: true } : {}) });
+if (P.get("flip") === "1") splat.quaternion.set(1, 0, 0, 0);
+scene.add(splat);
+// Sky clean-up: hide every splat outside the lot (house + yard) and above tree height, so the smeared AI sky vanishes
+// and the plain sky colour shows behind. Plan box x -2.5..16.5, y -9..12.8, height -0.2..5.1 (three: x, height, -y).
+if (P.get("sky") !== "raw") {
+  const keep = new SplatEditSdf({ type: SplatEditSdfType.BOX, invert: true, opacity: 0 });
+  keep.position.set(7.0, 2.45, -1.9); keep.scale.set(9.5, 2.65, 10.9);   // box half-sizes in metres
+  const edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: 0.6 });
+  edit.add(keep); scene.add(edit);
+  scene.background = new THREE.Color(0xbcd6ee);
+}
+// Doorway: the black slider frames melt up close, so the "through slider" spot now stands out on the patio.
+for (const k of data.keys) if (/through_open_slider/.test(k[0])) { k[1] = [14.1, 7.9, 1.55]; k[2] = [12.2, 11.0, 1.4]; }
+scene.fog = null;
+if (gltf) {   // ?mesh=1 overlays the Blender model to check alignment
+gltf.scene.traverse(o => {
+  if (o.isMesh) {
+    o.castShadow = o.receiveShadow = !touch;
+    const m = o.material;
+    if (m && /glass/i.test(m.name || "")) { m.transparent = true; m.opacity = 0.18; m.depthWrite = false; m.roughness = 0.05; }
+  }
+});
+scene.add(gltf.scene);
+
+// ---------- real textures (Poly Haven CC0, 1K). [regex on material name, texture, tile metres, use colour map]
+const TEX_RULES = [
+  [/oak floor/i, "oak", 3.0, true], [/plaster|ceiling/i, "wall", 2.5, false],
+  [/quartz|backsplash/i, "quartz", 4.0, false], [/linen|cushion/i, "linen", 0.6, false],
+  [/upholstered|stool/i, "boucle", 0.5, false], [/bluestone/i, "patio", 2.0, true],
+  [/lawn/i, "grass", 2.0, true], [/cedar|pergola/i, "cedar", 1.5, true],
+  [/clapboard/i, "siding", 2.0, false], [/concrete/i, "concrete", 2.0, true],
+  [/jute|dining rug/i, "jute", 0.4, false], [/rift oak|oak table/i, "oak", 1.5, true], [/coffee table/i, "floor", 1.2, true]
+];
+const texLoader = new THREE.TextureLoader(), texCache = {};
+function tex(file, srgb) {
+  if (!texCache[file]) {
+    const t = texLoader.load("tex/" + file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    texCache[file] = t;
+  }
+  return texCache[file];
+}
+// World-space box UVs, so scaled boxes don't stretch the texture.
+function boxUV(mesh, tile) {
+  mesh.updateWorldMatrix(true, false);
+  const g = mesh.geometry = mesh.geometry.clone();
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2);
+  const p = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p.x; v = p.z; } else if (ax >= az) { u = p.z; v = p.y; } else { u = p.x; v = p.y; }
+    uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+const texMats = new Map();
+gltf.scene.traverse(o => {
+  if (!o.isMesh || !o.material || !o.geometry.attributes.normal) return;
+  const rule = TEX_RULES.find(r => r[0].test(o.material.name || ""));
+  if (!rule) return;
+  const [, key, tile, useColour] = rule;
+  boxUV(o, tile);
+  if (!texMats.has(o.material)) {
+    const m = o.material.clone();
+    if (useColour) { m.map = tex(key + "_diff.jpg", true); m.color.set(key === "oak" ? 0xffd9a8 : 0xffffff); }  // warm honey tint
+    if (key === "jute") m.color.set(0xb89a6a);
+    if (/stool/i.test(o.material.name || "")) m.color.set(0x7d93a6);  // linen-blue stools like the listing
+    m.normalMap = tex(key + "_nor.jpg", false); m.normalScale.set(key === "quartz" ? 0.15 : 0.6, key === "quartz" ? 0.15 : 0.6);
+    m.roughnessMap = tex(key + "_rough.jpg", false);
+    texMats.set(o.material, m);
+  }
+  o.material = texMats.get(o.material);
+});
+}
+
+// Things you bump into: anything between knee and head height. Thin glass counts (fixed panes).
+blocks = data.colliders.filter(c => c[3] < 1.2 && c[6] > 0.25 && !/sill/i.test(c[0])).map(c => [c[1], c[2], c[4], c[5]]);
+
+const firstInside = data.keys[0];
+setView(firstInside[1], firstInside[2]);
+const idleYaw = player.yaw;
+if (blocked(player.x, player.y)) console.warn("start point inside a collider");
+
+// Room jump buttons from the walkthrough keyframes
+const STOPS = { entry_into_living: "Entry", living: "Living", kitchen_waterfall: "Kitchen", toward_dining: "Dining",
+                dining_glass_corner: "Glass corner", through_open_slider: "Patio", pergola_to_lounge: "Lounge" };
+const rooms = document.getElementById("rooms");
+let n = 0;
+for (const k of data.keys) {
+  const label = STOPS[k[0].replace(/^\d+_/, "")];
+  if (!label) continue;
+  const b = document.createElement("button");
+  b.innerHTML = `<i>${String(++n).padStart(2, "0")}</i>${label}`;
+  b.onclick = e => { e.stopPropagation(); setView(k[1], k[2], true);
+    for (const o of rooms.children) o.classList.toggle("on", o === b); };
+  rooms.appendChild(b);
+}
+
+await splat.initialized;   // only offer "Start walking" once the house is actually there
+document.getElementById("loading").hidden = true;
+const startBtn = document.getElementById("start");
+startBtn.hidden = false;
+
+// ---------- input
+const keys = {};
+addEventListener("keydown", e => { keys[e.code] = true; });
+addEventListener("keyup", e => { keys[e.code] = false; });
+const intro = document.getElementById("intro");
+let idle = true;   // cover: the camera drifts slowly round the living room behind the card
+startBtn.onclick = () => {
+  idle = false; setView(firstInside[1], firstInside[2], true);   // glide from the drift back to the entry view
+  intro.classList.add("gone");
+  for (const id of ["title", "map"]) document.getElementById(id).style.display = "block";
+  rooms.style.display = "flex";
+};
+// From the website: tour.html?go=1 skips the cover; &stop=N glides to that numbered stop.
+if (P.get("go") === "1" || P.get("stop")) {
+  startBtn.click();
+  const st = rooms.children[(+P.get("stop") || 1) - 1];
+  if (st && P.get("stop")) setTimeout(() => st.click(), 400);
+}
+const back = document.createElement("a");
+back.href = "./"; back.className = "chip"; back.id = "back"; back.textContent = "← The home";
+document.body.appendChild(back);
+
+// ---------- Google-Maps style: drag to look around, tap / click the floor to walk there
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.24, 48),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }));
+ring.rotation.x = -Math.PI / 2; ring.renderOrder = 999; ring.visible = false; scene.add(ring);
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.01), hit = new THREE.Vector3();
+function floorAt(cx, cy) {                       // screen point -> reachable floor spot (stops before walls)
+  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  if (!ray.ray.intersectPlane(floor, hit)) return null;
+  const tx = hit.x, ty = -hit.z, d = Math.hypot(tx - player.x, ty - player.y);
+  if (d > 14) return null;
+  const n = Math.ceil(d / 0.08); let lx = player.x, ly = player.y;
+  for (let i = 1; i <= n; i++) {
+    const px = player.x + (tx - player.x) * i / n, py = player.y + (ty - player.y) * i / n;
+    if (blocked(px, py)) break; lx = px; ly = py;
+  }
+  return Math.hypot(lx - player.x, ly - player.y) < 0.25 ? null : { x: lx, y: ly };
+}
+function showRing(spot) { ring.visible = !!spot; if (spot) ring.position.copy(toThree(spot.x, spot.y, 0.02)); }
+canvas.style.cursor = "grab";
+let drag = null;
+canvas.addEventListener("pointerdown", e => {
+  if (idle) return;
+  if (drag) { drag.moved = true; return; }                     // second finger: never counts as a tap
+  canvas.setPointerCapture(e.pointerId); canvas.style.cursor = "grabbing";
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drag) { if (e.pointerType === "mouse" && !idle) showRing(floorAt(e.clientX, e.clientY)); return; }
+  if (e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) drag.moved = true;
+  if (!drag.moved) return;
+  const k = (camera.fov * Math.PI / 180) / innerHeight;          // the floor follows your finger, like Street View
+  player.yaw += dx * k; player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch + dy * k));
+  if (tween) tween.turn = false;
+  showRing(null);
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const tap = !drag.moved && performance.now() - drag.t < 500;
+  drag = null; canvas.style.cursor = "grab";
+  if (tap && e.type === "pointerup") {
+    const spot = floorAt(e.clientX, e.clientY);
+    if (spot) { glideTo(spot.x, spot.y); showRing(spot); document.getElementById("tip").style.opacity = 0;
+      for (const o of rooms.children) o.classList.remove("on"); }
+  }
+}
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+document.addEventListener("pointerlockchange", () => {
+  document.getElementById("cross").style.display = document.pointerLockElement ? "block" : "none";
+});
+addEventListener("mousemove", e => {
+  if (document.pointerLockElement !== canvas) return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - e.movementY * 0.0022));
+});
+
+// phone: joystick (walk) + drag (look)
+const stick = document.getElementById("stick"), knob = document.getElementById("knob");
+let stickId = null, stickVec = { x: 0, y: 0 }, lookId = null, lastLook = null;
+addEventListener("touchstart", e => {
+  for (const t of e.changedTouches) {
+    const r = stick.getBoundingClientRect();
+    const inStick = Math.hypot(t.clientX - (r.left + r.width / 2), t.clientY - (r.top + r.height / 2)) < r.width;
+    if (inStick && stickId === null) stickId = t.identifier;
+    else if (lookId === null && !e.target.closest("#rooms")) { lookId = t.identifier; lastLook = { x: t.clientX, y: t.clientY }; }
+  }
+}, { passive: true });
+addEventListener("touchmove", e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === stickId) {
+      const r = stick.getBoundingClientRect();
+      let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      const len = Math.hypot(dx, dy), max = r.width / 2;
+      if (len > max) { dx *= max / len; dy *= max / len; }
+      stickVec = { x: dx / max, y: -dy / max };
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    } else if (t.identifier === lookId) {
+      player.yaw -= (t.clientX - lastLook.x) * 0.005;
+      player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - (t.clientY - lastLook.y) * 0.005));
+      lastLook = { x: t.clientX, y: t.clientY };
+    }
+  }
+}, { passive: true });
+addEventListener("touchend", e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === stickId) { stickId = null; stickVec = { x: 0, y: 0 }; knob.style.transform = ""; }
+    if (t.identifier === lookId) lookId = null;
+  }
+}, { passive: true });
+
+// ---------- minimap
+const map = document.getElementById("map"), mctx = map.getContext("2d");
+function drawMap() {
+  const w = map.clientWidth, h = map.clientHeight;
+  if (map.width !== w * 2 || map.height !== h * 2) { map.width = w * 2; map.height = h * 2; }
+  const s = Math.min((w * 2 - 20) / 18, (h * 2 - 20) / 15);
+  const X = x => 10 + (x + 2) * s, Y = y => h * 2 - 10 - (y + 2) * s;   // street at the bottom
+  mctx.clearRect(0, 0, map.width, map.height);
+  mctx.fillStyle = "rgba(27,26,23,.55)";
+  for (const b of blocks) mctx.fillRect(X(b[0]), Y(b[3]), Math.max(1, (b[2] - b[0]) * s), Math.max(1, (b[3] - b[1]) * s));
+  const px = X(player.x), py = Y(player.y);
+  mctx.fillStyle = "rgba(168,50,42,.22)";
+  mctx.beginPath(); mctx.moveTo(px, py);
+  const a = -player.yaw - Math.PI / 2;                    // map angle: yaw 0 faces up (+y)
+  mctx.arc(px, py, 28, a - 0.6, a + 0.6); mctx.fill();
+  mctx.fillStyle = "#a8322a"; mctx.beginPath(); mctx.arc(px, py, 6, 0, Math.PI * 2); mctx.fill();
+}
+
+// ---------- loop
+const clock = new THREE.Clock();
+
+const hud = document.getElementById("hud");
+function frame() {
+  const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05);
+  let f = 0, s = 0;
+  if (keys.KeyW || keys.ArrowUp) f += 1;
+  if (keys.KeyS || keys.ArrowDown) f -= 1;
+  if (keys.KeyD) s += 1;
+  if (keys.KeyA) s -= 1;
+  if (keys.ArrowLeft) player.yaw += 1.8 * dt;
+  if (keys.ArrowRight) player.yaw -= 1.8 * dt;
+  f += stickVec.y; s += stickVec.x;
+  if (idle) { f = s = 0; const t = clock.elapsedTime;                      // slow cinematic drift on the cover
+    player.x = 5.2 + Math.sin(t * 0.09) * 0.5; player.y = 1.6 + Math.sin(t * 0.07) * 0.25;
+    player.yaw = idleYaw + Math.sin(t * 0.11) * 0.42; player.pitch = -0.06; }
+  if (tween && (f || s)) tween = null;                       // keys take over from a tap-glide
+  if (tween) {
+    tween.t += Math.min(rawDt, 0.25); const e   /* real time: glides finish on time even on slow phones */ = ease(Math.min(1, tween.t / tween.dur));
+    player.x = tween.x0 + (tween.x - tween.x0) * e; player.y = tween.y0 + (tween.y - tween.y0) * e;
+    if (tween.turn) { player.yaw = tween.yaw0 + tween.dyaw * e; player.pitch = tween.p0 + (tween.p - tween.p0) * e; }
+    if (tween.t >= tween.dur) { tween = null; if (!drag) showRing(null); }
+  }
+  // Smooth motion: ease into and out of walking, glide the camera, soften mouse look, gentle head bob.
+  const speed = keys.ShiftLeft || keys.ShiftRight ? 2.4 : 1.25;           // metres per second
+  const len = Math.hypot(f, s);
+  let wx = 0, wy = 0;
+  if (len > 0) {
+    f /= Math.max(1, len); s /= Math.max(1, len);
+    // forward = direction of yaw in plan coords: yaw 0 -> +y
+    const fx = -Math.sin(player.yaw), fy = Math.cos(player.yaw);
+    const rx = Math.cos(player.yaw), ry = Math.sin(player.yaw);
+    wx = (fx * f + rx * s) * speed; wy = (fy * f + ry * s) * speed;
+  }
+  const acc = 1 - Math.exp(-(len > 0 ? 6 : 9) * dt);                      // speed up softly, stop softly
+  vel.x += (wx - vel.x) * acc; vel.y += (wy - vel.y) * acc;
+  if (Math.hypot(vel.x, vel.y) > 0.002) move(vel.x * dt, vel.y * dt);
+  if (view.x === null) { view.x = player.x; view.y = player.y; view.yaw = player.yaw; view.pitch = player.pitch; }
+  // Camera follows directly now (input is already smooth); the old follow-delay made looking feel laggy.
+  view.x = player.x; view.y = player.y; view.yaw = player.yaw; view.pitch = player.pitch;
+  const v = Math.hypot(vel.x, vel.y); bobT += v * dt * 5.2;
+  const bob = Math.sin(bobT) * 0.012 * Math.min(1, v / 1.25);
+  camera.position.copy(toThree(view.x, view.y, EYE + bob));
+  camera.rotation.set(view.pitch, view.yaw, 0);
+  if (composer) composer.render(); else renderer.render(scene, camera);
+  drawMap();
+  if (P.get("debug")) hud.textContent = `x ${player.x.toFixed(1)}  y ${player.y.toFixed(1)}`;
+  requestAnimationFrame(frame);
+}
+frame();
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (composer) composer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
